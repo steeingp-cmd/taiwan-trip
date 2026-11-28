@@ -1,0 +1,1161 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>대만 여행 협업 보드</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans KR", sans-serif; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen">
+
+  <!-- 닉네임 입장 모달 -->
+  <div id="nicknameModal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 hidden">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-xl border border-slate-100">
+      <div class="text-xs font-semibold text-sky-600 uppercase tracking-wider mb-1">Taiwan Trip Board</div>
+      <h2 class="text-xl font-bold text-slate-900 mb-2">여행 멤버 닉네임 입력</h2>
+      <p class="text-sm text-slate-500 mb-4">투표와 의견 작성 시 표시될 닉네임을 입력해 주세요. (4명 멤버 모두 모든 항목을 수정·삭제할 수 있습니다.)</p>
+      <input id="nicknameInput" type="text" maxlength="20" placeholder="예: 뚜뚜땅"
+        class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500 mb-4" />
+      <button onclick="saveNickname()" class="w-full py-2.5 bg-sky-600 hover:bg-sky-700 text-white font-semibold rounded-xl transition cursor-pointer">
+        입장하기
+      </button>
+    </div>
+  </div>
+
+  <!-- 항목 추가/수정 모달 -->
+  <div id="itemModal" class="fixed inset-0 z-40 bg-slate-900/60 flex items-center justify-center p-4 hidden overflow-y-auto">
+    <div class="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-xl my-8 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-4">
+        <h3 id="itemModalTitle" class="text-lg font-bold text-slate-900">항목 추가</h3>
+        <button onclick="closeItemModal()" class="text-slate-400 hover:text-slate-600 text-xl font-bold px-2 cursor-pointer">&times;</button>
+      </div>
+
+      <form id="itemForm" onsubmit="handleItemSubmit(event)" class="space-y-4">
+        <input type="hidden" id="editItemId" />
+        <input type="hidden" id="editCategory" />
+
+        <div>
+          <label class="block text-sm font-medium text-slate-700 mb-1">제목 / 숙소명 / 후보명 *</label>
+          <input id="fTitle" type="text" required class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-sky-500 outline-none" />
+        </div>
+
+        <!-- 숙소 전용 필드 -->
+        <div id="hotelFields" class="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-sky-50/70 p-4 rounded-xl border border-sky-100 hidden">
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-semibold text-slate-700 mb-1">주소</label>
+            <input id="fAddress" type="text" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">체크인</label>
+            <input id="fCheckIn" type="text" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">체크아웃</label>
+            <input id="fCheckOut" type="text" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">예약 확인 번호</label>
+            <input id="fBookingNo" type="text" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">객실 타입</label>
+            <input id="fRoomType" type="text" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">요청사항</label>
+            <input id="fRequests" type="text" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">예약 금액</label>
+            <input id="fPrice" type="text" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-sm" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium text-slate-700 mb-1">상세 내용 / 일정 / 메모</label>
+          <textarea id="fDescription" rows="5" placeholder="일정, 메모, 추가사항 등을 입력하세요."
+            class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-sky-500 outline-none text-sm"></textarea>
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium text-slate-700 mb-1">인터넷 링크 (URL)</label>
+          <input id="fLink" type="url" placeholder="https://..."
+            class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-sky-500 outline-none text-sm" />
+        </div>
+
+        <!-- 이미지 붙여넣기(Ctrl+V) 및 업로드 -->
+        <div>
+          <label class="block text-sm font-medium text-slate-700 mb-1">캡처 이미지 (이 창에서 Ctrl+V 붙여넣기 또는 파일 선택)</label>
+          <div id="pasteZone" tabindex="0"
+            class="border-2 border-dashed border-slate-300 hover:border-sky-400 rounded-xl p-4 text-center bg-slate-50 focus:outline-none focus:border-sky-500">
+            <p class="text-xs text-slate-600 mb-2">캡처한 이미지를 여기에 <strong>Ctrl+V (Cmd+V)</strong>로 붙여넣거나 파일을 선택하세요.</p>
+            <input id="fImageFile" type="file" accept="image/*" multiple onchange="handleFileSelect(event)"
+              class="text-xs text-slate-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-sky-50 file:text-sky-700 file:font-semibold hover:file:bg-sky-100 cursor-pointer" />
+          </div>
+          <div id="imagePreviewList" class="flex flex-wrap gap-2 mt-3"></div>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+          <button type="button" onclick="closeItemModal()" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 text-sm font-medium hover:bg-slate-50 cursor-pointer">취소</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-sm font-semibold cursor-pointer">저장하기</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 이미지 확대 모달 -->
+  <div id="lightboxModal" onclick="closeLightbox()" class="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4 hidden cursor-zoom-out">
+    <img id="lightboxImg" src="" alt="확대 이미지" class="max-w-full max-h-[90vh] rounded-xl shadow-2xl" />
+  </div>
+
+  <!-- 상단 헤더 -->
+  <header class="sticky top-0 z-30 bg-white border-b border-slate-200 shadow-2xs">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <span class="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-sky-600 text-white font-bold text-sm">TW</span>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold text-slate-900 leading-tight">대만 여행 협업 보드</h1>
+          <div class="flex items-center gap-2 text-xs text-slate-500">
+            <span id="syncStatus" class="inline-flex items-center gap-1 text-emerald-600 font-medium">
+              <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+              로컬 모드 (Supabase 키 연결 시 실시간 동기화)
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button onclick="copyShareUrl()" class="px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 hover:bg-slate-50 text-slate-700 cursor-pointer">
+          공유 링크 복사
+        </button>
+        <button onclick="openNicknameModal()" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 cursor-pointer">
+          내 닉네임: <strong id="currentNicknameLabel">-</strong>
+        </button>
+      </div>
+    </div>
+
+    <!-- 상위 5개 메뉴 -->
+    <nav class="max-w-6xl mx-auto px-4 flex overflow-x-auto gap-1 border-t border-slate-100">
+      <button data-tab="accommodation" onclick="switchTab('accommodation')" class="tab-btn px-4 py-2.5 text-sm font-semibold whitespace-nowrap border-b-2 transition cursor-pointer">1. 숙소후보</button>
+      <button data-tab="tour" onclick="switchTab('tour')" class="tab-btn px-4 py-2.5 text-sm font-semibold whitespace-nowrap border-b-2 transition cursor-pointer">2. 투어방법</button>
+      <button data-tab="hotspring" onclick="switchTab('hotspring')" class="tab-btn px-4 py-2.5 text-sm font-semibold whitespace-nowrap border-b-2 transition cursor-pointer">3. 온천방문</button>
+      <button data-tab="schedule" onclick="switchTab('schedule')" class="tab-btn px-4 py-2.5 text-sm font-semibold whitespace-nowrap border-b-2 transition cursor-pointer">4. 여행일정</button>
+      <button data-tab="prep" onclick="switchTab('prep')" class="tab-btn px-4 py-2.5 text-sm font-semibold whitespace-nowrap border-b-2 transition cursor-pointer">5. 준비사항</button>
+    </nav>
+  </header>
+
+  <!-- 메인 콘텐츠 -->
+  <main id="appContent" class="max-w-6xl mx-auto px-4 py-6"></main>
+
+  <script>
+    // ==========================================
+    // 1. Supabase 설정 (배포 시 아래 값 입력)
+    // ==========================================
+    const SUPABASE_CONFIG = {
+      url: 'https://pjladuqrxhnvqvkyhvtp.supabase.co/rest/v1/'
+      anonKey: 'sb_publishable_NJda9Wr2xX_wQknXKpou7w_XyGxOilA'
+    };
+
+    let supabaseClient = null;
+    const isSupabaseEnabled = Boolean(SUPABASE_CONFIG.url && SUPABASE_CONFIG.anonKey && window.supabase);
+    if (isSupabaseEnabled) {
+      supabaseClient = window.supabase.createClient(SUPABASE_CONFIG.url, SUPABASE_CONFIG.anonKey);
+    }
+
+    // ==========================================
+    // 2. 초기 시드 데이터
+    // ==========================================
+    const SEED_ITEMS = [
+      // 1. 숙소후보 (3개)
+      {
+        id: 'hotel-1',
+        category: 'accommodation',
+        title: '웨스트게이트 호텔 (WESTGATE Hotel)',
+        subtitle: '프리미어 트윈(싱글베드 2개) X2 · TWD 25,884.72',
+        description: '조식 포함, 금연 객실, 고층 객실 요청 완료',
+        link: 'https://www.agoda.com/ko-kr/westgate-hotel/hotel/taipei-tw.html?countryId=140&finalPriceView=1&isShowMobileAppPrice=false&cid=1755781&numberOfBedrooms=&familyMode=false&adults=2&children=0&rooms=1&maxRooms=0&checkIn=2026-09-8&isCalendarCallout=false&childAges=&numberOfGuest=0&missingChildAges=false&travellerType=1&showReviewSubmissionEntry=false&currencyCode=KRW&isFreeOccSearch=false&tag=e06e2641-85a9-45ae-8399-ad8665b824b1&los=1&searchrequestid=8880e5da-3dc7-4f69-ab56-a31af7e6bac9&utm_medium=cpc&utm_source=naver&utm_campaign=m.hotel&utm_content=e_432966&utm_term=%EC%9B%A8%EC%8A%A4%ED%8A%B8%EA%B2%8C%EC%9D%B4%ED%8A%B8%ED%98%B8%ED%85%94&ds=eNZITVnXpqe1d64k',
+        images: [],
+        meta: {
+          address: 'No.150, Sec. 1, Zhonghua Rd 타이베이 대만 10843',
+          checkIn: '2027년 1월 28일 목요일 오후3시',
+          checkOut: '2027년 1월 31일 일요일 오전 11시',
+          bookingNo: '아고다 1759028625',
+          roomType: '프리미어 트윈(싱글베드 2개) X2',
+          requests: '조식 포함, 금연 객실, 고층 객실',
+          price: 'TWD 25,884.72'
+        },
+        votes: [],
+        checked: false,
+        sort_order: 1
+      },
+      {
+        id: 'hotel-2',
+        category: 'accommodation',
+        title: '저스트 슬립 호텔 시먼딩 (Just Sleep Hotel Ximending)',
+        subtitle: '슈페리어 트윈(싱글베드 2개) X2 · USD 863.75',
+        description: '조식 포함',
+        link: 'https://www.agoda.com/ko-kr/just-sleep-hotel-ximending/hotel/taipei-tw.html?countryId=140&finalPriceView=1&isShowMobileAppPrice=false&cid=1755781&numberOfBedrooms=&familyMode=false&adults=2&children=0&rooms=1&maxRooms=0&checkIn=2026-09-1&isCalendarCallout=false&childAges=&numberOfGuest=0&missingChildAges=false&travellerType=1&showReviewSubmissionEntry=false&currencyCode=KRW&isFreeOccSearch=false&los=1&searchrequestid=5c7a2aff-3468-48e8-aeaf-277b9f138e90',
+        images: [],
+        meta: {
+          address: '5F,41 Chung Hua Road, Section 1 (entrance No.144, Sec. 1, Hankou St., Zhongzheng Dist.) 타이베이 대만 10841',
+          checkIn: '2027년 1월 28일 목요일 오후3시',
+          checkOut: '2027년 1월 31일 일요일 오전 11시',
+          bookingNo: '아고다 1758710603',
+          roomType: '슈페리어 트윈(싱글베드 2개) X2',
+          requests: '조식 포함',
+          price: 'USD 863.75'
+        },
+        votes: [],
+        checked: false,
+        sort_order: 2
+      },
+      {
+        id: 'hotel-3',
+        category: 'accommodation',
+        title: '시저 메트로 타이베이 (Caesar Metro Taipei)',
+        subtitle: '슈페리어 트윈(싱글베드 2개) X2 · TWD 22,695',
+        description: '조식 포함',
+        link: 'https://www.agoda.com/ko-kr/caesar-metro-taipei/hotel/taipei-tw.html?ds=T7vqFM8kMk3HKZ0o',
+        images: [],
+        meta: {
+          address: 'No.167, Bangka Blvd. 타이베이 대만 10851',
+          checkIn: '2027년 1월 28일 목요일 오후3시',
+          checkOut: '2027년 1월 31일 일요일 오전 12시',
+          bookingNo: '아고다 1775693312',
+          roomType: '슈페리어 트윈(싱글베드 2개) X2',
+          requests: '조식 포함',
+          price: 'TWD 22,695'
+        },
+        votes: [],
+        checked: false,
+        sort_order: 3
+      },
+
+      // 2. 투어방법 (공지 5건, 투표 없음)
+      {
+        id: 'tour-1',
+        category: 'tour',
+        title: '1. 택시투어 업체 및 기사 확정 (대니택시투어)',
+        subtitle: '대니 기사님 요청 후 확정',
+        description: '택시투어는 대니택시투어로 진행하며, 기사는 대니 기사님으로 요청 후 확정되었습니다. 인터넷에서 대니택시투어 및 대니 기사님을 검색하면 후기가 많습니다.',
+        link: 'https://dennytour.com',
+        images: [],
+        meta: {},
+        votes: [],
+        checked: false,
+        sort_order: 1
+      },
+      {
+        id: 'tour-2',
+        category: 'tour',
+        title: '2. 1월 28일 타오위안 공항 픽업 택시 예약 완료',
+        subtitle: '총 1,200 NT 중 예약금 200 NT · 캐리어 24인치 2개, 29인치 2개',
+        description: '1월 28일 타오위안 공항 픽업 택시 예약을 완료했습니다. 총 1,200 NT 중 예약금 200 NT이며, 캐리어 24인치 2개와 29인치 2개로 예약했습니다.',
+        link: '',
+        images: [],
+        meta: {},
+        votes: [],
+        checked: false,
+        sort_order: 2
+      },
+      {
+        id: 'tour-3',
+        category: 'tour',
+        title: '3. 1월 29일 예스폭지 택시 투어 예약 완료',
+        subtitle: '10:00 ~ 19:00 (9시간) · 총 4,800 NT 중 예약금 1,100 NT',
+        description: '1월 29일 예스폭지 택시 투어 예약을 완료했습니다. 10시부터 19시까지 9시간 일정이며, 9시간 4,800 NT 중 예약금 1,100 NT입니다.',
+        link: '',
+        images: [],
+        meta: {},
+        votes: [],
+        checked: false,
+        sort_order: 3
+      },
+      {
+        id: 'tour-4',
+        category: 'tour',
+        title: '4. 예약금 송금 완료 및 현지 잔금 안내',
+        subtitle: '예약금 1,300 NT → 한화 59,748원 송금 완료',
+        description: '공항 픽업(200 NT)과 예스폭지 투어(1,100 NT) 예약금 합계 1,300 NT에 대해 입금 당시 대만 달러 환율을 적용해 한국돈 59,748원을 송금 완료했습니다. 예약금 외 잔금은 현지에서 대만 달러 현찰로 전달합니다.',
+        link: '',
+        images: [],
+        meta: {},
+        votes: [],
+        checked: false,
+        sort_order: 4
+      },
+      {
+        id: 'tour-5',
+        category: 'tour',
+        title: '5. 택시투어 예약자 특전 사항',
+        subtitle: '식당 대리 예약 및 라뜰리에 누가 크래커 대리 구매(호텔 객실 전달)',
+        description: '택시투어 예약자 특전으로 식당 대리 예약과 라뜰리에 누가 크래커 대리 구매(호텔방으로 배달)가 가능합니다. 라뜰리에 누가크래커는 2~3시간 대기한다는 후기가 많으며, 대리 구매 요청 시 약간의 수고비를 포함해 구매할 수 있습니다. 자세한 내용은 dennytour.com에서 확인 가능합니다.',
+        link: 'https://dennytour.com',
+        images: [],
+        meta: {},
+        votes: [],
+        checked: false,
+        sort_order: 5
+      },
+
+      // 3. 온천방문
+      {
+        id: 'hotspring-1',
+        category: 'hotspring',
+        title: '우라이 온천 방문 및 이동/이용 안내',
+        subtitle: '지하철 + 버스(약 30~40분) · 남탕/여탕 개별 이용 · 공관역 수원시장/야시장 연계',
+        description: '우라이 온천 방문 예정입니다. 숙소에서 지하철과 버스로 이동 가능하며 버스 탑승 시 약 30~40분이 소요됩니다. 버스에 앉아서 가려면 사람이 많이 타는 정류장 전까지 전철로 이동한 뒤 버스를 타는 것을 권장합니다.\n\n현재 우라이 온천은 수영복을 입고 남녀가 함께 이용하는 시설을 운영하지 않으므로 남자는 남탕, 여자는 여탕에서 개별로 이용해야 하며 온천 이용권은 인터넷 사전 예매가 가능합니다.\n\n하루 일정으로 여유롭게 온천과 주변을 둘러본 뒤, 돌아오는 길에 공관역 하차 후 수원시장 투어나 야시장 구경을 함께 하는 코스도 추천됩니다.',
+        link: '',
+        images: [],
+        meta: {},
+        votes: [],
+        checked: false,
+        sort_order: 1
+      },
+
+      // 4. 여행일정 - 3박 4일 후보 (후보1~4)
+      {
+        id: 'sched-full-1',
+        category: 'schedule_full',
+        title: '후보1 (3박 4일)',
+        subtitle: '국부기념관·101 산책 / 예스지 투어 / 신베이터우·딴수이 / 중정기념당·화산1914',
+        description: 'DAY1: 국부기념관 - 송산 문창원구 - 신이 - 저녁식사 - 타이베이 101까지 산책\nDAY2: 예스지 투어\nDAY3: 고궁박물관 - 점심식사 - 신베이터우 - 딴수이 일몰 - 용캉지에 - 저녁식사\nDAY4: 국립 중정기념당 - 띠안 삼림공원 - 화산 1914 문창원구',
+        link: '',
+        images: [],
+        meta: {},
+        votes: [],
+        checked: false,
+        sort_order: 1
+      },
+      {
+        id: 'sched-full-2',
+        category: 'schedule_full',
+        title: '후보2 (3박 4일)',
+        subtitle: '중정기념당·용캉지에 / 예스지 투어 / 용산사·고궁박물원·발 마사지 / 국부기념관',
+        description: 'DAY1: 중정기념당 - 용캉지에 - 저녁식사\nDAY2: 예스지 투어\nDAY3: 용산사 - 점심식사 - 고궁박물원 - 저녁식사 - 발 마사지\nDAY4: 국부기념관',
+        link: '',
+        images: [],
+        meta: {},
+        votes: [],
+        checked: false,
+        sort_order: 2
+      },
+      {
+        id: 'sched-full-3',
+        category: 'schedule_full',
+        title: '후보3 (3박 4일)',
+        subtitle: '미술관·닝샤 야시장 / 예스지 투어 / 스린관저·고궁·베이터우·담수이 / 대만박물관·용산사·다다오청',
+        description: 'DAY1: 타이베이 현대미술관 - 타이베이 시립미술관 - 닝샤 야시장\nDAY2: 예스지 투어\nDAY3: 스린관저 본관 - 국립 고궁 박물관 - 베이터우 문물관 - 베이터우 - 담수이 홍모성 - 담수이 옛거\nDAY4: 국립대만박물관 - 중정기념당 - 룽산쓰(용산사) - 다다오청',
+        link: '',
+        images: [],
+        meta: {},
+        votes: [],
+        checked: false,
+        sort_order: 3
+      },
+      {
+        id: 'sched-full-4',
+        category: 'schedule_full',
+        title: '후보4 (3박 4일)',
+        subtitle: '시먼딩·카페·닝샤 야시장 / 예스지 투어 / 단수이 일몰 / 중정기념당·용캉제·딘타이펑·스무시하우스',
+        description: 'DAY1: 시먼딩 - 점심 - 카페 투어 - 닝사 야시장\nDAY2: 예스지 투어\nDAY3: 단수아 - 문화아게이(점심) - 단수이 라오제 - 홍마오청 - 카페 - 어인부두 - 연인의 다리 - 일몰 - 단수이 가도대왕(저녁)\nDAY4: 중정기념당 - 용캉제 - 딘타이펑 신생점 - 스무시하우스 - 용산사',
+        link: '',
+        images: [],
+        meta: {},
+        votes: [],
+        checked: false,
+        sort_order: 4
+      },
+
+      // 4. 여행일정 - 1일 추가 가능 후보 (후보1~4)
+      {
+        id: 'sched-extra-1',
+        category: 'schedule_extra',
+        title: '추가 후보1 (DAY1)',
+        subtitle: '디화지에 - 따다오청 - 신이 - 저녁식사 - 탭 비스트로 장먼 맥주',
+        description: 'DAY1: 디화지에 - 따다오청 - 신이 - 저녁식사 - 탭 비스트로 장먼 맥주',
+        link: '',
+        images: [],
+        meta: {},
+        votes: [],
+        checked: false,
+        sort_order: 1
+      },
+      {
+        id: 'sched-extra-2',
+        category: 'schedule_extra',
+        title: '추가 후보2 (DAY1)',
+        subtitle: '페이지샹 - 동취 - 점심식사 - 송산 문창원구 - 마오콩 - 저녁식사',
+        description: 'DAY1: 페이지샹 - 동취 - 점심식사 - 송산 문창원구 - 마오콩 - 저녁식사',
+        link: '',
+        images: [],
+        meta: {},
+        votes: [],
+        checked: false,
+        sort_order: 2
+      },
+      {
+        id: 'sched-extra-3',
+        category: 'schedule_extra',
+        title: '추가 후보3 (DAY1)',
+        subtitle: '우라이 온천 - 점심식사 - 우라이 라오지에 - 운선낙원 - 삐탄 - 라오허 야시장',
+        description: 'DAY1: 우라이 온천 - 점심식사 - 우라이 라오지에 - 운선낙원 - 삐탄 - 라오허 야시장',
+        link: '',
+        images: [],
+        meta: {},
+        votes: [],
+        checked: false,
+        sort_order: 3
+      },
+      {
+        id: 'sched-extra-4',
+        category: 'schedule_extra',
+        title: '추가 후보4 (DAY1)',
+        subtitle: '지롱 역 - 정빈 항구 - 점심식사 - 허핑다오 공원 - 지롱 야시장',
+        description: 'DAY1: 지롱 역 - 정빈 항구 - 점심식사 - 허핑다오 공원 - 지롱 야시장',
+        link: '',
+        images: [],
+        meta: {},
+        votes: [],
+        checked: false,
+        sort_order: 4
+      },
+
+      // 5. 준비사항 (7개)
+      {
+        id: 'prep-1',
+        category: 'prep',
+        title: '온라인 입국신고서(출국 7일이내 작성)',
+        subtitle: '출국 7일 이내 온라인 작성 필수',
+        description: '출국 7일 이내에 온라인 입국신고서를 작성합니다.',
+        link: 'https://twac.immigration.gov.tw/',
+        images: [],
+        meta: {},
+        votes: [],
+        checked: false,
+        sort_order: 1
+      },
+      {
+        id: 'prep-2',
+        category: 'prep',
+        title: 'eSIM 또는 USIM',
+        subtitle: '현지 데이터 통신 준비',
+        description: 'eSIM 또는 USIM 준비',
+        link: '',
+        images: [],
+        meta: {},
+        votes: [],
+        checked: false,
+        sort_order: 2
+      },
+      {
+        id: 'prep-3',
+        category: 'prep',
+        title: '이지카드 구매',
+        subtitle: '인터넷 사전 구매 가능',
+        description: '인터넷 사전 구매 가능',
+        link: '',
+        images: [],
+        meta: {},
+        votes: [],
+        checked: false,
+        sort_order: 3
+      },
+      {
+        id: 'prep-4',
+        category: 'prep',
+        title: '택시투어 예약',
+        subtitle: '여행사 상품 또는 현지 기사 직접 컨택(카톡 아이디)',
+        description: '여행사 상품 또는 현지 기사 직접 컨택(카톡 아이디)',
+        link: '',
+        images: [],
+        meta: {},
+        votes: [],
+        checked: false,
+        sort_order: 4
+      },
+      {
+        id: 'prep-5',
+        category: 'prep',
+        title: '현금',
+        subtitle: '대만 달러(TWD) 현금 준비',
+        description: '현금 준비',
+        link: '',
+        images: [],
+        meta: {},
+        votes: [],
+        checked: false,
+        sort_order: 5
+      },
+      {
+        id: 'prep-6',
+        category: 'prep',
+        title: '픽업/드랍',
+        subtitle: '필요시 조사',
+        description: '필요시 조사',
+        link: '',
+        images: [],
+        meta: {},
+        votes: [],
+        checked: false,
+        sort_order: 6
+      },
+      {
+        id: 'prep-7',
+        category: 'prep',
+        title: '여행자보험',
+        subtitle: '출국 전 여행자보험 가입',
+        description: '여행자보험',
+        link: '',
+        images: [],
+        meta: {},
+        votes: [],
+        checked: false,
+        sort_order: 7
+      }
+    ];
+
+    // ==========================================
+    // 3. 상태 관리 및 데이터 로드/저장
+    // ==========================================
+    const STORAGE_KEY_ITEMS = 'taiwan_trip_items_v1';
+    const STORAGE_KEY_COMMENTS = 'taiwan_trip_comments_v1';
+    const STORAGE_KEY_NICKNAME = 'taiwan_trip_nickname_v1';
+
+    let state = {
+      activeTab: 'accommodation',
+      nickname: localStorage.getItem(STORAGE_KEY_NICKNAME) || '',
+      items: [],
+      comments: [],
+      draftImages: []
+    };
+
+    function getNicknameOrPrompt() {
+      if (!state.nickname) {
+        openNicknameModal();
+        return null;
+      }
+      return state.nickname;
+    }
+
+    function openNicknameModal() {
+      document.getElementById('nicknameInput').value = state.nickname;
+      document.getElementById('nicknameModal').classList.remove('hidden');
+      setTimeout(() => document.getElementById('nicknameInput').focus(), 50);
+    }
+
+    function saveNickname() {
+      const val = document.getElementById('nicknameInput').value.trim();
+      if (!val) return alert('닉네임을 입력해 주세요.');
+      state.nickname = val;
+      localStorage.setItem(STORAGE_KEY_NICKNAME, val);
+      document.getElementById('currentNicknameLabel').textContent = val;
+      document.getElementById('nicknameModal').classList.add('hidden');
+      render();
+    }
+
+    function copyShareUrl() {
+      navigator.clipboard?.writeText(window.location.href).then(() => {
+        alert('공유 링크가 클립보드에 복사되었습니다.');
+      }).catch(() => {
+        prompt('아래 링크를 복사해 공유하세요:', window.location.href);
+      });
+    }
+
+    async function loadAllData() {
+      if (isSupabaseEnabled) {
+        document.getElementById('syncStatus').innerHTML =
+          '<span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span> Supabase 실시간 연결됨';
+
+        const [{ data: itemsData }, { data: commentsData }] = await Promise.all([
+          supabaseClient.from('travel_items').select('*').order('sort_order', { ascending: true }),
+          supabaseClient.from('travel_comments').select('*').order('created_at', { ascending: true })
+        ]);
+
+        if (!itemsData || itemsData.length === 0) {
+          await supabaseClient.from('travel_items').insert(SEED_ITEMS);
+          state.items = [...SEED_ITEMS];
+        } else {
+          state.items = itemsData.map(row => ({
+            ...row,
+            images: Array.isArray(row.images) ? row.images : [],
+            meta: row.meta && typeof row.meta === 'object' ? row.meta : {},
+            votes: Array.isArray(row.votes) ? row.votes : []
+          }));
+        }
+        state.comments = commentsData || [];
+        subscribeRealtime();
+      } else {
+        const savedItems = localStorage.getItem(STORAGE_KEY_ITEMS);
+        const savedComments = localStorage.getItem(STORAGE_KEY_COMMENTS);
+        if (savedItems) {
+          state.items = JSON.parse(savedItems);
+        } else {
+          state.items = [...SEED_ITEMS];
+          localStorage.setItem(STORAGE_KEY_ITEMS, JSON.stringify(state.items));
+        }
+        state.comments = savedComments ? JSON.parse(savedComments) : [];
+      }
+      render();
+    }
+
+    function persistLocal() {
+      localStorage.setItem(STORAGE_KEY_ITEMS, JSON.stringify(state.items));
+      localStorage.setItem(STORAGE_KEY_COMMENTS, JSON.stringify(state.comments));
+    }
+
+    function subscribeRealtime() {
+      if (!supabaseClient) return;
+      supabaseClient
+        .channel('travel-realtime-channel')
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'travel_items' }, () => {
+          refreshFromSupabase();
+        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'travel_comments' }, () => {
+          refreshFromSupabase();
+        })
+        .subscribe();
+    }
+
+    async function refreshFromSupabase() {
+      if (!supabaseClient) return;
+      const [{ data: itemsData }, { data: commentsData }] = await Promise.all([
+        supabaseClient.from('travel_items').select('*').order('sort_order', { ascending: true }),
+        supabaseClient.from('travel_comments').select('*').order('created_at', { ascending: true })
+      ]);
+      if (itemsData) {
+        state.items = itemsData.map(row => ({
+          ...row,
+          images: Array.isArray(row.images) ? row.images : [],
+          meta: row.meta && typeof row.meta === 'object' ? row.meta : {},
+          votes: Array.isArray(row.votes) ? row.votes : []
+        }));
+      }
+      if (commentsData) state.comments = commentsData;
+      render();
+    }
+
+    // ==========================================
+    // 4. 항목 CRUD, 투표, 체크, 댓글
+    // ==========================================
+    function openItemModal(category, itemId = null) {
+      if (!getNicknameOrPrompt()) return;
+
+      const existing = itemId ? state.items.find(i => i.id === itemId) : null;
+      document.getElementById('itemModalTitle').textContent = existing ? '항목 수정' : '새 항목 추가';
+      document.getElementById('editItemId').value = existing ? existing.id : '';
+      document.getElementById('editCategory').value = existing ? existing.category : category;
+
+      const isHotel = (existing ? existing.category : category) === 'accommodation';
+      document.getElementById('hotelFields').classList.toggle('hidden', !isHotel);
+
+      document.getElementById('fTitle').value = existing ? existing.title : '';
+      document.getElementById('fDescription').value = existing ? existing.description : '';
+      document.getElementById('fLink').value = existing ? (existing.link || '') : '';
+
+      const m = (existing && existing.meta) || {};
+      document.getElementById('fAddress').value = m.address || '';
+      document.getElementById('fCheckIn').value = m.checkIn || '';
+      document.getElementById('fCheckOut').value = m.checkOut || '';
+      document.getElementById('fBookingNo').value = m.bookingNo || '';
+      document.getElementById('fRoomType').value = m.roomType || '';
+      document.getElementById('fRequests').value = m.requests || '';
+      document.getElementById('fPrice').value = m.price || '';
+
+      state.draftImages = existing && Array.isArray(existing.images) ? [...existing.images] : [];
+      renderDraftImages();
+
+      document.getElementById('itemModal').classList.remove('hidden');
+      setTimeout(() => document.getElementById('pasteZone').focus(), 80);
+    }
+
+    function closeItemModal() {
+      document.getElementById('itemModal').classList.add('hidden');
+      state.draftImages = [];
+    }
+
+    async function uploadOrReadImage(file) {
+      if (isSupabaseEnabled) {
+        const ext = file.name.split('.').pop() || 'png';
+        const path = `${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
+        const { error } = await supabaseClient.storage.from('travel-images').upload(path, file);
+        if (!error) {
+          const { data } = supabaseClient.storage.from('travel-images').getPublicUrl(path);
+          return data.publicUrl;
+        }
+      }
+      return new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function handleFileSelect(e) {
+      const files = Array.from(e.target.files || []);
+      for (const file of files) {
+        if (file.type.startsWith('image/')) {
+          const url = await uploadOrReadImage(file);
+          state.draftImages.push(url);
+        }
+      }
+      e.target.value = '';
+      renderDraftImages();
+    }
+
+    document.addEventListener('paste', async (e) => {
+      if (document.getElementById('itemModal').classList.contains('hidden')) return;
+      const items = Array.from(e.clipboardData?.items || []);
+      const imageItems = items.filter(it => it.type.startsWith('image/'));
+      if (imageItems.length === 0) return;
+      e.preventDefault();
+      for (const it of imageItems) {
+        const file = it.getAsFile();
+        if (file) {
+          const url = await uploadOrReadImage(file);
+          state.draftImages.push(url);
+        }
+      }
+      renderDraftImages();
+    });
+
+    function renderDraftImages() {
+      const wrap = document.getElementById('imagePreviewList');
+      wrap.innerHTML = state.draftImages.map((src, idx) => `
+        <div class="relative group w-24 h-24 rounded-lg overflow-hidden border border-slate-200">
+          <img src="${src}" alt="첨부 이미지" class="w-full h-full object-cover" />
+          <button type="button" onclick="removeDraftImage(${idx})"
+            class="absolute top-1 right-1 bg-black/70 text-white text-xs w-5 h-5 rounded-full flex items-center justify-center cursor-pointer">&times;</button>
+        </div>
+      `).join('');
+    }
+
+    function removeDraftImage(idx) {
+      state.draftImages.splice(idx, 1);
+      renderDraftImages();
+    }
+
+    async function handleItemSubmit(e) {
+      e.preventDefault();
+      if (!getNicknameOrPrompt()) return;
+
+      const editId = document.getElementById('editItemId').value;
+      const category = document.getElementById('editCategory').value;
+      const title = document.getElementById('fTitle').value.trim();
+      const description = document.getElementById('fDescription').value.trim();
+      const link = document.getElementById('fLink').value.trim();
+
+      let meta = {};
+      let subtitle = '';
+      if (category === 'accommodation') {
+        meta = {
+          address: document.getElementById('fAddress').value.trim(),
+          checkIn: document.getElementById('fCheckIn').value.trim(),
+          checkOut: document.getElementById('fCheckOut').value.trim(),
+          bookingNo: document.getElementById('fBookingNo').value.trim(),
+          roomType: document.getElementById('fRoomType').value.trim(),
+          requests: document.getElementById('fRequests').value.trim(),
+          price: document.getElementById('fPrice').value.trim()
+        };
+        subtitle = [meta.roomType, meta.price].filter(Boolean).join(' · ');
+      } else {
+        subtitle = description.split('\n')[0] || '';
+      }
+
+      if (editId) {
+        const target = state.items.find(i => i.id === editId);
+        if (!target) return;
+        const updated = {
+          ...target,
+          title,
+          subtitle,
+          description,
+          link,
+          images: [...state.draftImages],
+          meta,
+          updated_at: new Date().toISOString()
+        };
+        state.items = state.items.map(i => i.id === editId ? updated : i);
+        if (isSupabaseEnabled) {
+          await supabaseClient.from('travel_items').update(updated).eq('id', editId);
+        }
+      } else {
+        const newItem = {
+          id: `item-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          category,
+          title,
+          subtitle,
+          description,
+          link,
+          images: [...state.draftImages],
+          meta,
+          votes: [],
+          checked: false,
+          sort_order: state.items.filter(i => i.category === category).length + 1,
+          updated_at: new Date().toISOString()
+        };
+        state.items.push(newItem);
+        if (isSupabaseEnabled) {
+          await supabaseClient.from('travel_items').insert(newItem);
+        }
+      }
+
+      persistLocal();
+      closeItemModal();
+      render();
+    }
+
+    async function deleteItem(itemId) {
+      if (!getNicknameOrPrompt()) return;
+      if (!confirm('이 항목을 삭제하시겠습니까? (모든 멤버에게 반영됩니다.)')) return;
+      state.items = state.items.filter(i => i.id !== itemId);
+      state.comments = state.comments.filter(c => c.item_id !== itemId);
+      if (isSupabaseEnabled) {
+        await supabaseClient.from('travel_items').delete().eq('id', itemId);
+      }
+      persistLocal();
+      render();
+    }
+
+    async function toggleVote(itemId) {
+      const nick = getNicknameOrPrompt();
+      if (!nick) return;
+      const item = state.items.find(i => i.id === itemId);
+      if (!item) return;
+
+      const votes = Array.isArray(item.votes) ? [...item.votes] : [];
+      const existsIdx = votes.findIndex(v => v.nickname === nick);
+      if (existsIdx >= 0) {
+        votes.splice(existsIdx, 1);
+      } else {
+        votes.push({ nickname: nick });
+      }
+      item.votes = votes;
+
+      if (isSupabaseEnabled) {
+        await supabaseClient.from('travel_items').update({ votes }).eq('id', itemId);
+      }
+      persistLocal();
+      render();
+    }
+
+    async function toggleCheck(itemId) {
+      if (!getNicknameOrPrompt()) return;
+      const item = state.items.find(i => i.id === itemId);
+      if (!item) return;
+      item.checked = !item.checked;
+
+      if (isSupabaseEnabled) {
+        await supabaseClient.from('travel_items').update({ checked: item.checked }).eq('id', itemId);
+      }
+      persistLocal();
+      render();
+    }
+
+    async function addComment(e, itemId) {
+      e.preventDefault();
+      const nick = getNicknameOrPrompt();
+      if (!nick) return;
+      const input = document.getElementById(`commentInput-${itemId}`);
+      const content = input.value.trim();
+      if (!content) return;
+
+      const newComment = {
+        id: `cmt-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        item_id: itemId,
+        nickname: nick,
+        content,
+        created_at: new Date().toISOString()
+      };
+      state.comments.push(newComment);
+      input.value = '';
+
+      if (isSupabaseEnabled) {
+        await supabaseClient.from('travel_comments').insert(newComment);
+      }
+      persistLocal();
+      render();
+    }
+
+    async function editComment(commentId) {
+      if (!getNicknameOrPrompt()) return;
+      const cmt = state.comments.find(c => c.id === commentId);
+      if (!cmt) return;
+      const next = prompt('의견을 수정하세요:', cmt.content);
+      if (next === null || !next.trim()) return;
+      cmt.content = next.trim();
+
+      if (isSupabaseEnabled) {
+        await supabaseClient.from('travel_comments').update({ content: cmt.content }).eq('id', commentId);
+      }
+      persistLocal();
+      render();
+    }
+
+    async function deleteComment(commentId) {
+      if (!getNicknameOrPrompt()) return;
+      if (!confirm('의견을 삭제하시겠습니까?')) return;
+      state.comments = state.comments.filter(c => c.id !== commentId);
+
+      if (isSupabaseEnabled) {
+        await supabaseClient.from('travel_comments').delete().eq('id', commentId);
+      }
+      persistLocal();
+      render();
+    }
+
+    // ==========================================
+    // 5. 렌더링
+    // ==========================================
+    function switchTab(tab) {
+      state.activeTab = tab;
+      render();
+    }
+
+    function openLightbox(src) {
+      document.getElementById('lightboxImg').src = src;
+      document.getElementById('lightboxModal').classList.remove('hidden');
+    }
+
+    function closeLightbox() {
+      document.getElementById('lightboxModal').classList.add('hidden');
+    }
+
+    function renderCard(item, options = {}) {
+      const { showVote = true, showCheck = false } = options;
+      const votes = Array.isArray(item.votes) ? item.votes : [];
+      const hasVoted = state.nickname && votes.some(v => v.nickname === state.nickname);
+      const itemComments = state.comments.filter(c => c.item_id === item.id);
+      const m = item.meta || {};
+
+      return `
+        <article class="bg-white rounded-2xl border border-slate-200 p-5 shadow-2xs flex flex-col justify-between gap-4">
+          <div>
+            <div class="flex items-start justify-between gap-2 mb-2">
+              <div class="flex items-start gap-2.5">
+                ${showCheck ? `
+                  <input type="checkbox" ${item.checked ? 'checked' : ''} onchange="toggleCheck('${item.id}')"
+                    class="mt-1 w-4 h-4 rounded accent-sky-600 cursor-pointer" />
+                ` : ''}
+                <div>
+                  <h3 class="text-base font-bold text-slate-900 ${item.checked ? 'line-through text-slate-400' : ''}">${escapeHtml(item.title)}</h3>
+                  ${item.subtitle ? `<p class="text-xs font-medium text-sky-700 mt-0.5">${escapeHtml(item.subtitle)}</p>` : ''}
+                </div>
+              </div>
+              <div class="flex items-center gap-1 shrink-0">
+                <button onclick="openItemModal('${item.category}', '${item.id}')" class="px-2.5 py-1 text-xs rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-600 cursor-pointer">수정</button>
+                <button onclick="deleteItem('${item.id}')" class="px-2.5 py-1 text-xs rounded-lg border border-rose-200 hover:bg-rose-50 text-rose-600 cursor-pointer">삭제</button>
+              </div>
+            </div>
+
+            ${item.category === 'accommodation' ? `
+              <dl class="mt-3 grid grid-cols-1 gap-1.5 text-xs bg-slate-50 p-3 rounded-xl border border-slate-100">
+                ${m.address ? `<div><dt class="inline font-semibold text-slate-600">주소:</dt> <dd class="inline text-slate-800">${escapeHtml(m.address)}</dd></div>` : ''}
+                ${m.checkIn ? `<div><dt class="inline font-semibold text-slate-600">체크인:</dt> <dd class="inline text-slate-800">${escapeHtml(m.checkIn)}</dd></div>` : ''}
+                ${m.checkOut ? `<div><dt class="inline font-semibold text-slate-600">체크아웃:</dt> <dd class="inline text-slate-800">${escapeHtml(m.checkOut)}</dd></div>` : ''}
+                ${m.bookingNo ? `<div><dt class="inline font-semibold text-slate-600">예약 확인 번호:</dt> <dd class="inline text-slate-800">${escapeHtml(m.bookingNo)}</dd></div>` : ''}
+                ${m.roomType ? `<div><dt class="inline font-semibold text-slate-600">객실 타입:</dt> <dd class="inline text-slate-800">${escapeHtml(m.roomType)}</dd></div>` : ''}
+                ${m.requests ? `<div><dt class="inline font-semibold text-slate-600">요청사항:</dt> <dd class="inline text-slate-800">${escapeHtml(m.requests)}</dd></div>` : ''}
+                ${m.price ? `<div><dt class="inline font-semibold text-slate-600">예약 금액:</dt> <dd class="inline font-bold text-sky-700">${escapeHtml(m.price)}</dd></div>` : ''}
+              </dl>
+            ` : ''}
+
+            ${item.description ? `
+              <p class="mt-3 text-sm text-slate-700 whitespace-pre-line leading-relaxed">${escapeHtml(item.description)}</p>
+            ` : ''}
+
+            ${item.link ? `
+              <div class="mt-3">
+                <a href="${escapeAttr(item.link)}" target="_blank" rel="noopener noreferrer"
+                  class="inline-flex items-center gap-1.5 text-xs font-semibold text-sky-600 hover:underline break-all">
+                  🔗 링크 열기: ${escapeHtml(item.link)}
+                </a>
+              </div>
+            ` : ''}
+
+            ${Array.isArray(item.images) && item.images.length > 0 ? `
+              <div class="mt-3 flex flex-wrap gap-2">
+                ${item.images.map(img => `
+                  <img src="${img}" alt="첨부 이미지" onclick="openLightbox('${img}')"
+                    class="w-28 h-28 object-cover rounded-xl border border-slate-200 cursor-zoom-in hover:opacity-90" />
+                `).join('')}
+              </div>
+            ` : ''}
+          </div>
+
+          <!-- 투표 및 댓글 영역 -->
+          <div class="pt-3 border-t border-slate-100 space-y-3">
+            ${showVote ? `
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <button onclick="toggleVote('${item.id}')"
+                  class="px-3.5 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer ${
+                    hasVoted
+                      ? 'bg-sky-600 text-white shadow-2xs'
+                      : 'bg-slate-100 hover:bg-sky-50 text-slate-700 hover:text-sky-700'
+                  }">
+                  ${hasVoted ? '✓ 투표 완료' : '투표하기'} (${votes.length}표)
+                </button>
+                <div class="flex flex-wrap gap-1">
+                  ${votes.map(v => `
+                    <span class="px-2 py-0.5 text-[11px] rounded-full bg-sky-50 text-sky-700 font-medium border border-sky-100">
+                      ${escapeHtml(v.nickname)}
+                    </span>
+                  `).join('')}
+                </div>
+              </div>
+            ` : ''}
+
+            <div class="space-y-1.5">
+              ${itemComments.map(c => `
+                <div class="flex items-start justify-between gap-2 bg-slate-50 px-3 py-2 rounded-xl text-xs">
+                  <div class="leading-relaxed">
+                    <span class="font-bold text-slate-800">${escapeHtml(c.nickname)}</span>
+                    <span class="text-slate-700 ml-1.5">${escapeHtml(c.content)}</span>
+                  </div>
+                  <div class="flex items-center gap-1.5 shrink-0 text-[11px] text-slate-400">
+                    <button onclick="editComment('${c.id}')" class="hover:text-slate-700 cursor-pointer">수정</button>
+                    <button onclick="deleteComment('${c.id}')" class="hover:text-rose-600 cursor-pointer">삭제</button>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+
+            <form onsubmit="addComment(event, '${item.id}')" class="flex gap-2">
+              <input id="commentInput-${item.id}" type="text" placeholder="의견 남기기..."
+                class="flex-1 px-3 py-1.5 text-xs border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500" />
+              <button type="submit" class="px-3 py-1.5 text-xs font-semibold bg-slate-800 hover:bg-slate-900 text-white rounded-xl cursor-pointer">등록</button>
+            </form>
+          </div>
+        </article>
+      `;
+    }
+
+    function render() {
+      document.getElementById('currentNicknameLabel').textContent = state.nickname || '미입력';
+
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        const active = btn.dataset.tab === state.activeTab;
+        btn.classList.toggle('border-sky-600', active);
+        btn.classList.toggle('text-sky-600', active);
+        btn.classList.toggle('border-transparent', !active);
+        btn.classList.toggle('text-slate-500', !active);
+      });
+
+      const container = document.getElementById('appContent');
+      const tab = state.activeTab;
+
+      if (tab === 'accommodation') {
+        const list = state.items.filter(i => i.category === 'accommodation');
+        container.innerHTML = `
+          <div class="flex items-center justify-between mb-4">
+            <div>
+              <h2 class="text-xl font-bold text-slate-900">숙소후보 (3개 중 1개 투표)</h2>
+              <p class="text-xs text-slate-500 mt-0.5">숙소 정보를 확인하고 원하는 숙소에 투표하세요. 모든 멤버가 수정·삭제·추가할 수 있습니다.</p>
+            </div>
+            <button onclick="openItemModal('accommodation')" class="px-4 py-2 bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold rounded-xl cursor-pointer">+ 숙소 추가</button>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            ${list.map(item => renderCard(item, { showVote: true })).join('')}
+          </div>
+        `;
+      } else if (tab === 'tour') {
+        const list = state.items.filter(i => i.category === 'tour');
+        container.innerHTML = `
+          <div class="flex items-center justify-between mb-4">
+            <div>
+              <h2 class="text-xl font-bold text-slate-900">투어방법 (공지 및 의견)</h2>
+              <p class="text-xs text-slate-500 mt-0.5">확정된 투어 예약·결제·특전 내역입니다. 의견을 자유롭게 남겨주세요.</p>
+            </div>
+            <button onclick="openItemModal('tour')" class="px-4 py-2 bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold rounded-xl cursor-pointer">+ 공지/항목 추가</button>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            ${list.map(item => renderCard(item, { showVote: false })).join('')}
+          </div>
+        `;
+      } else if (tab === 'hotspring') {
+        const list = state.items.filter(i => i.category === 'hotspring');
+        container.innerHTML = `
+          <div class="flex items-center justify-between mb-4">
+            <div>
+              <h2 class="text-xl font-bold text-slate-900">온천방문</h2>
+              <p class="text-xs text-slate-500 mt-0.5">우라이 온천 이동·이용 안내 및 의견/투표 공간입니다.</p>
+            </div>
+            <button onclick="openItemModal('hotspring')" class="px-4 py-2 bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold rounded-xl cursor-pointer">+ 항목 추가</button>
+          </div>
+          <div class="grid grid-cols-1 gap-4">
+            ${list.map(item => renderCard(item, { showVote: true })).join('')}
+          </div>
+        `;
+      } else if (tab === 'schedule') {
+        const fullList = state.items.filter(i => i.category === 'schedule_full');
+        const extraList = state.items.filter(i => i.category === 'schedule_extra');
+        container.innerHTML = `
+          <div class="space-y-8">
+            <section>
+              <div class="flex items-center justify-between mb-4">
+                <div>
+                  <h2 class="text-xl font-bold text-slate-900">여행일정 — 3박 4일 전체 후보</h2>
+                  <p class="text-xs text-slate-500 mt-0.5">후보를 추가·수정·삭제하고 투표와 의견으로 일정을 조율하세요.</p>
+                </div>
+                <button onclick="openItemModal('schedule_full')" class="px-4 py-2 bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold rounded-xl cursor-pointer">+ 3박4일 후보 추가</button>
+              </div>
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                ${fullList.map(item => renderCard(item, { showVote: true })).join('')}
+              </div>
+            </section>
+
+            <section class="pt-6 border-t border-slate-200">
+              <div class="flex items-center justify-between mb-4">
+                <div>
+                  <h3 class="text-lg font-bold text-slate-900">1일씩 추가 가능한 일정 후보</h3>
+                  <p class="text-xs text-slate-500 mt-0.5">추가로 조합해 볼 수 있는 하루 코스 후보들입니다.</p>
+                </div>
+                <button onclick="openItemModal('schedule_extra')" class="px-4 py-2 bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold rounded-xl cursor-pointer">+ 1일 후보 추가</button>
+              </div>
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                ${extraList.map(item => renderCard(item, { showVote: true })).join('')}
+              </div>
+            </section>
+          </div>
+        `;
+      } else if (tab === 'prep') {
+        const list = state.items.filter(i => i.category === 'prep');
+        container.innerHTML = `
+          <div class="flex items-center justify-between mb-4">
+            <div>
+              <h2 class="text-xl font-bold text-slate-900">준비사항 (${list.length}개 항목)</h2>
+              <p class="text-xs text-slate-500 mt-0.5">출국 전 준비 항목을 추가·수정·삭제하고 체크 및 의견을 남길 수 있습니다.</p>
+            </div>
+            <button onclick="openItemModal('prep')" class="px-4 py-2 bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold rounded-xl cursor-pointer">+ 준비사항 추가</button>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            ${list.map(item => renderCard(item, { showVote: true, showCheck: true })).join('')}
+          </div>
+        `;
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function escapeAttr(str) {
+      return String(str || '').replace(/"/g, '&quot;');
+    }
+
+    // 시작
+    loadAllData();
+    if (!state.nickname) {
+      openNicknameModal();
+    }
+  </script>
+</body>
+</html>
